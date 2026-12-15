@@ -20,17 +20,17 @@ The developer reviews the diff, runs the application/tests, and commits only wor
 
 ### Foundation
 
-- [ ] T1. Confirm MVP requirements and acceptance criteria.
-- [ ] T2. Finalize README, task tracker and architecture notes.
-- [ ] T3. Initialize Git and create the GitHub repository.
+- [x] T1. Confirm MVP requirements and acceptance criteria.
+- [x] T2. Finalize README, task tracker and architecture notes.
+- [x] T3. Initialize Git and create the GitHub repository.
 - [x] T4. Scaffold React + Vite + Tailwind frontend.
 - [x] T5. Scaffold Django + Django REST Framework backend.
-- [ ] T6. Configure PostgreSQL and environment variables.
-- [ ] T7. Verify frontend and backend start successfully and can connect to the database.
+- [x] T6. Configure PostgreSQL and environment variables.
+- [x] T7. Verify frontend and backend start successfully and can connect to the database.
 
 ### Backend APIs
 
-- [ ] T8. Design and review the database schema.
+- [x] T8. Design and review the database schema.
 - [ ] T9. Implement registration, login and authentication.
 - [ ] T10. Implement expense create/list/retrieve/update/delete APIs.
 - [ ] T11. Implement categories and sensible validation.

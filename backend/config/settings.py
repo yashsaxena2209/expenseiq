@@ -77,6 +77,12 @@ REST_FRAMEWORK = {
     ],
 }
 
+# Accounts sign in with email (see users.models.User).
+AUTH_USER_MODEL = 'users.User'
+
+# Single app-wide currency; multi-currency is out of scope for the MVP.
+CURRENCY_CODE = 'INR'
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
