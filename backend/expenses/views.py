@@ -5,6 +5,7 @@ from rest_framework import status, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from config.months import parse_month
 from config.permissions import OwnerScopedMixin
 
 from .models import Expense
@@ -59,14 +60,6 @@ def _parse_date(params, name):
         raise ValidationError({name: 'Use the format YYYY-MM-DD.'})
 
 
-def _parse_month(raw):
-    try:
-        year, month = (int(part) for part in raw.split('-'))
-        return date(year, month, 1)
-    except ValueError:
-        raise ValidationError({'month': 'Use the format YYYY-MM.'})
-
-
 class ExpenseViewSet(OwnerScopedMixin, viewsets.ModelViewSet):
     """CRUD for the signed-in user's expenses.
 
@@ -91,7 +84,7 @@ class ExpenseViewSet(OwnerScopedMixin, viewsets.ModelViewSet):
 
         month = params.get('month')
         if month:
-            start = _parse_month(month)
+            start = parse_month(month)
             queryset = queryset.filter(spent_on__year=start.year, spent_on__month=start.month)
 
         date_from = _parse_date(params, 'date_from')

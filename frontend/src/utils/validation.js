@@ -23,7 +23,7 @@ export function compactErrors(errors) {
   return Object.fromEntries(Object.entries(errors).filter(([, message]) => message));
 }
 
-const AMOUNT_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
+export const AMOUNT_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
 
 /** Mirrors the backend: Decimal(12,2), greater than zero, not in the future, description required. */
 export function validateExpense({ amount, spentOn, description, category }, today) {
@@ -41,4 +41,13 @@ export function validateExpense({ amount, spentOn, description, category }, toda
 
   if (!category) errors.category = 'Choose a category.';
   return errors;
+}
+
+/** Money input -> '1200.50', or an error message. */
+export function validateAmount(value, { label = 'amount' } = {}) {
+  const clean = value.trim().replace(/,/g, '');
+  if (!clean) return { error: `Enter the ${label}.` };
+  if (!AMOUNT_PATTERN.test(clean)) return { error: 'Use a number with up to 2 decimal places.' };
+  if (Number(clean) <= 0) return { error: 'Must be greater than zero.' };
+  return { value: clean };
 }

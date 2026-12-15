@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import AppLayout from './components/AppLayout.jsx';
 import { PublicOnly, RequireAuth } from './components/RouteGuards.jsx';
 import { AuthProvider } from './hooks/useAuth.jsx';
+import BudgetsPage from './pages/BudgetsPage.jsx';
 import ComingSoonPage from './pages/ComingSoonPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import ExpenseFormPage from './pages/ExpenseFormPage.jsx';
@@ -30,16 +31,7 @@ export default function App() {
               <Route path="/expenses" element={<ExpensesPage />} />
               <Route path="/expenses/new" element={<ExpenseFormPage />} />
               <Route path="/expenses/:id/edit" element={<ExpenseFormPage />} />
-              <Route
-                path="/budgets"
-                element={
-                  <ComingSoonPage
-                    title="Budgets"
-                    description="Monthly spending limits per category."
-                    note="Monthly category budgets arrive on Day 3."
-                  />
-                }
-              />
+              <Route path="/budgets" element={<BudgetsPage />} />
               <Route
                 path="/flagged"
                 element={

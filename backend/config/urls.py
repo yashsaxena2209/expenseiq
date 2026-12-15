@@ -24,4 +24,5 @@ urlpatterns = [
     path('api/health/', health_check, name='health-check'),
     path('api/auth/', include('users.urls')),
     path('api/', include('expenses.urls')),
+    path('api/', include('analytics.urls')),
 ]

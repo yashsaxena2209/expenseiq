@@ -115,6 +115,15 @@ Checklist for new endpoints (budgets, analytics, anomalies):
 3. Validate any related id the client sends (e.g. category) against records the user can see.
 4. Add cross-user tests. `config/tests.py` automatically fails if a new route is reachable without a token, unless it is added to `PUBLIC_ROUTES`.
 
+## Analytics and budgets (T19–T21)
+
+All amounts are INR strings with two decimals (`"5750.00"`); months are `YYYY-MM` and default to the current month in Asia/Kolkata. Every query is limited to the signed-in user.
+
+- `GET /api/analytics/summary/?month=&months=6`: `total`, `expense_count`, `daily_average` (total ÷ days so far for the current month, ÷ days in month for past months, `null` for future months), `largest_expense`, `previous_month`, `change_percent` (`null` when the previous month had no spending), `budget` (sum of category budgets with `spent`, `remaining`, `percent_used`, `categories_over`; `null` when no budgets exist) and a zero-filled `trend` of 1–24 months, oldest first.
+- `GET /api/analytics/categories/?month=`: categories with spending or a budget that month, largest spend first, each with `total`, `count`, `percent` of the month, `budget`, `remaining` and `over_budget`.
+- `/api/budgets/` (CRUD, `?month=` filter, not paginated): one budget per category per month (400 on a duplicate). `spent`, `remaining` and `percent_used` are calculated from expenses on every request and never stored. Categories must be visible to the user; another user's budget returns 404.
+- Frontend: `/budgets` shows a month's budgets with usage bars (amber from 80%, red over 100%), inline edit and remove, an add form, and "copy from previous month" when a month has none.
+
 ## Frontend data flow (T14–T17)
 
 - All HTTP goes through `frontend/src/services/api.js`: `apiRequest` attaches the in-memory access token and refreshes it once on a 401; `ApiError.fieldErrors` carries DRF field errors so forms can show them on the right input.
