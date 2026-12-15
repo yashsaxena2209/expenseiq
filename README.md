@@ -85,14 +85,14 @@ Install these before development:
 
 - Git
 - Python (use a currently supported version compatible with the selected Django and ML dependencies)
-- Node.js LTS and npm
+- Node.js `^20.19.0` or `>=22.12.0` with npm (verified with Node.js 22.18.0 and npm 10.9.3)
 - PostgreSQL
 - VS Code or another editor
 - Postman (or an equivalent API client)
 
 ## Local setup
 
-The exact commands and dependency versions will be finalized during Day 1 setup. The intended workflow is:
+The frontend setup below is verified. Backend, database, and environment setup commands will be added as those parts are implemented.
 
 ### 1. Clone the repository
 
@@ -115,9 +115,27 @@ Create and activate a Python virtual environment, install `backend/requirements.
 
 ### 5. Start the frontend
 
-Install frontend dependencies with npm and start the Vite development server.
+The frontend uses React 19.3.1, Vite 8.4.3, and Tailwind CSS 4.3.5.
 
-> Setup commands will be added here once the actual project configuration and dependency versions have been created and tested. Do not assume this scaffold is already a runnable application.
+From the repository root, install the locked dependencies and start the Vite development server:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+`npm ci` installs the exact dependency versions recorded in `package-lock.json`. Use `npm install` instead when you intentionally change dependencies.
+
+Open <http://localhost:5173> in your browser and stop the development server with `Ctrl+C`.
+
+To create a production build:
+
+```bash
+npm run build
+```
+
+Vite writes the production output to `frontend/dist/`. To preview that build locally, run `npm run preview`.
 
 ## Machine learning approach
 
