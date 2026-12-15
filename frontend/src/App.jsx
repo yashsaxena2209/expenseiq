@@ -5,6 +5,8 @@ import { PublicOnly, RequireAuth } from './components/RouteGuards.jsx';
 import { AuthProvider } from './hooks/useAuth.jsx';
 import ComingSoonPage from './pages/ComingSoonPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import ExpenseFormPage from './pages/ExpenseFormPage.jsx';
+import ExpensesPage from './pages/ExpensesPage.jsx';
 import LandingPage from './pages/LandingPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -25,16 +27,9 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route
-                path="/expenses"
-                element={
-                  <ComingSoonPage
-                    title="Expenses"
-                    description="Add, edit and review your spending."
-                    note="The expense list and add/edit forms are being built next."
-                  />
-                }
-              />
+              <Route path="/expenses" element={<ExpensesPage />} />
+              <Route path="/expenses/new" element={<ExpenseFormPage />} />
+              <Route path="/expenses/:id/edit" element={<ExpenseFormPage />} />
               <Route
                 path="/budgets"
                 element={

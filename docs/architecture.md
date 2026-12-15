@@ -115,6 +115,14 @@ Checklist for new endpoints (budgets, analytics, anomalies):
 3. Validate any related id the client sends (e.g. category) against records the user can see.
 4. Add cross-user tests. `config/tests.py` automatically fails if a new route is reachable without a token, unless it is added to `PUBLIC_ROUTES`.
 
+## Frontend data flow (T14–T17)
+
+- All HTTP goes through `frontend/src/services/api.js`: `apiRequest` attaches the in-memory access token and refreshes it once on a 401; `ApiError.fieldErrors` carries DRF field errors so forms can show them on the right input.
+- Feature services wrap the endpoints: `services/auth.js` (register, login, me, logout) and `services/expenses.js` (expense CRUD with `month`, `category`, `page` filters; categories list).
+- Screens: `/expenses` (list with month and category filters and pagination, all kept in the URL; delete with an inline confirm), `/expenses/new` and `/expenses/:id/edit` (shared form).
+- Client checks in `utils/validation.js` mirror the backend rules (amount > 0 with at most 2 decimals, no future date in Asia/Kolkata, description and category required) for instant feedback; the backend remains the authority.
+- Opening another user's expense id shows "doesn't exist or isn't yours" because the API answers 404 for it.
+
 ## Important design constraints
 
 - The backend is the authority for authorization; hiding UI elements is not security.

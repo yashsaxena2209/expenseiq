@@ -43,8 +43,8 @@ The developer reviews the diff, runs the application/tests, and commits only wor
 
 - [x] T14. Build the application shell and navigation.
 - [x] T15. Build login and registration screens.
-- [ ] T16. Build expense list and add/edit expense forms.
-- [ ] T17. Connect frontend services to backend APIs.
+- [x] T16. Build expense list and add/edit expense forms.
+- [x] T17. Connect frontend services to backend APIs.
 - [ ] T18. Test the complete login-to-expense workflow.
 
 **Day 2 exit criteria:** user can sign in and manage expenses through the UI.
