@@ -62,6 +62,23 @@ Exact paths and request/response schemas will be agreed during backend implement
 - Budgets: create, list and update
 - Anomalies: assess a transaction or retrieve assessments
 
+## Authentication (implemented in T9)
+
+JWT bearer tokens via `djangorestframework-simplejwt`. Send `Authorization: Bearer <access>` on every API request. Accounts sign in with email; emails are matched without regard to case.
+
+| Endpoint | Auth | Body | Success |
+|---|---|---|---|
+| `POST /api/auth/register/` | none | `email`, `password`, optional `first_name`, `last_name` | `201` `{user, access, refresh}` |
+| `POST /api/auth/login/` | none | `email`, `password` | `200` `{user, access, refresh}` |
+| `POST /api/auth/refresh/` | none | `refresh` | `200` `{access, refresh}` (new refresh; the old one is revoked) |
+| `POST /api/auth/logout/` | access token | `refresh` | `205`; that refresh token is revoked |
+| `GET /api/auth/me/` | access token | — | `200` `{id, email, first_name, last_name, date_joined}` |
+
+- Access tokens last 15 minutes and refresh tokens 1 day. Refresh tokens rotate on each use and are blacklisted after rotation or logout.
+- Register, login and refresh are rate-limited per client IP (`AUTH_THROTTLE_RATE`, default `10/minute`); over the limit returns `429`.
+- Passwords are checked with Django's validators (minimum length, common passwords, all-numeric, similarity to email/name).
+- Wrong password and unknown email return the same `401` error. Register does reveal whether an email is already registered, which is accepted for the MVP.
+
 ## Important design constraints
 
 - The backend is the authority for authorization; hiding UI elements is not security.
