@@ -82,6 +82,7 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_PAGINATION_CLASS': 'config.pagination.StandardPagination',
     # Rate limit for register, login and token refresh (slows password guessing).
     'DEFAULT_THROTTLE_RATES': {
         'auth': os.getenv('AUTH_THROTTLE_RATE', '10/minute'),
@@ -173,7 +174,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Local dates (e.g. "today" for expense validation) use Indian time; timestamps are stored in UTC.
+TIME_ZONE = 'Asia/Kolkata'
 
 USE_I18N = True
 

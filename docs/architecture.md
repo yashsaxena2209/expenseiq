@@ -79,6 +79,27 @@ JWT bearer tokens via `djangorestframework-simplejwt`. Send `Authorization: Bear
 - Passwords are checked with Django's validators (minimum length, common passwords, all-numeric, similarity to email/name).
 - Wrong password and unknown email return the same `401` error. Register does reveal whether an email is already registered, which is accepted for the MVP.
 
+## Expenses and categories (implemented in T10–T11)
+
+All endpoints need `Authorization: Bearer <access>`. Every query is scoped to the signed-in user: another user's records return `404`, as if they did not exist.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/expenses/` | List own expenses, newest first, paginated (`?page=`, `?page_size=` up to 100; 20 by default). Filters: `category=<id>`, `month=YYYY-MM`, `date_from=YYYY-MM-DD`, `date_to=YYYY-MM-DD` |
+| `POST /api/expenses/` | Create: `amount`, `spent_on`, `description`, `category`, optional `payment_method` (`cash`, `card`, `upi`, `bank_transfer`, `other`; default `other`) and `notes` |
+| `GET / PUT / PATCH / DELETE /api/expenses/<id>/` | Retrieve, update or delete one expense |
+| `GET /api/categories/` | Default categories, then the user's own (not paginated) |
+| `POST /api/categories/` | Create a custom category: `name` |
+| `GET / PUT / PATCH / DELETE /api/categories/<id>/` | Manage a custom category |
+
+Validation:
+- `amount`: INR, greater than 0, at most 2 decimal places and 10 digits before the decimal point.
+- `spent_on`: not after today in Indian time (`TIME_ZONE = 'Asia/Kolkata'`).
+- `description`: required, at most 255 characters, surrounding spaces trimmed.
+- `category`: must be a default category or one of the user's own.
+- Category `name`: required, at most 50 characters, and must not match (ignoring case) another of the user's categories or a default category.
+- Default categories return `403` on edit or delete. Deleting a category that expenses still use returns `409` with how many expenses use it.
+
 ## Important design constraints
 
 - The backend is the authority for authorization; hiding UI elements is not security.

@@ -32,8 +32,8 @@ The developer reviews the diff, runs the application/tests, and commits only wor
 
 - [x] T8. Design and review the database schema.
 - [x] T9. Implement registration, login and authentication.
-- [ ] T10. Implement expense create/list/retrieve/update/delete APIs.
-- [ ] T11. Implement categories and sensible validation.
+- [x] T10. Implement expense create/list/retrieve/update/delete APIs.
+- [x] T11. Implement categories and sensible validation.
 - [ ] T12. Enforce per-user data ownership on every relevant endpoint.
 - [ ] T13. Test API success cases, validation errors and unauthorized access.
 
