@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -167,6 +168,12 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
+
+# Test runs only: a fast hasher, because the default PBKDF2 (~1.5M iterations) makes every test user
+# cost 1-3 s. Never used by runserver or production; real passwords always use Django's default.
+RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == 'test'
+if RUNNING_TESTS:
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
 
 # Internationalization
