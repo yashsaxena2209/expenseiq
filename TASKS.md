@@ -34,8 +34,8 @@ The developer reviews the diff, runs the application/tests, and commits only wor
 - [x] T9. Implement registration, login and authentication.
 - [x] T10. Implement expense create/list/retrieve/update/delete APIs.
 - [x] T11. Implement categories and sensible validation.
-- [ ] T12. Enforce per-user data ownership on every relevant endpoint.
-- [ ] T13. Test API success cases, validation errors and unauthorized access.
+- [x] T12. Enforce per-user data ownership on every relevant endpoint.
+- [x] T13. Test API success cases, validation errors and unauthorized access.
 
 **Day 1 exit criteria:** clean repository, documented architecture, frontend and backend start locally, database connection verified, and an authenticated user can manage only their own expenses through tested APIs.
 

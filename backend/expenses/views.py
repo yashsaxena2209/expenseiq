@@ -5,6 +5,8 @@ from rest_framework import status, viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from config.permissions import OwnerScopedMixin
+
 from .models import Expense
 from .serializers import CategorySerializer, ExpenseSerializer, categories_visible_to
 
@@ -65,17 +67,18 @@ def _parse_month(raw):
         raise ValidationError({'month': 'Use the format YYYY-MM.'})
 
 
-class ExpenseViewSet(viewsets.ModelViewSet):
+class ExpenseViewSet(OwnerScopedMixin, viewsets.ModelViewSet):
     """CRUD for the signed-in user's expenses.
 
     List filters (all optional): ``category=<id>``, ``month=YYYY-MM``,
     ``date_from=YYYY-MM-DD``, ``date_to=YYYY-MM-DD``.
     """
 
+    queryset = Expense.objects.select_related('category')
     serializer_class = ExpenseSerializer
 
     def get_queryset(self):
-        queryset = Expense.objects.filter(user=self.request.user).select_related('category')
+        queryset = super().get_queryset()  # already limited to the signed-in user
         if self.action != 'list':
             return queryset
 
@@ -100,6 +103,3 @@ class ExpenseViewSet(viewsets.ModelViewSet):
         if date_to:
             queryset = queryset.filter(spent_on__lte=date_to)
         return queryset
-
-    def perform_create(self, serializer):
-        serializer.save(user=self.request.user)

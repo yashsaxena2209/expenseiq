@@ -100,6 +100,21 @@ Validation:
 - Category `name`: required, at most 50 characters, and must not match (ignoring case) another of the user's categories or a default category.
 - Default categories return `403` on edit or delete. Deleting a category that expenses still use returns `409` with how many expenses use it.
 
+## Ownership enforcement (T12)
+
+Every view that exposes user-owned records uses `config.permissions.OwnerScopedMixin`:
+
+- It filters every query to the signed-in user, so other users' records return `404`, as if they did not exist.
+- It sets the owner from the login on create; any `user` value sent in the request is ignored.
+- `IsOwner` re-checks each record as a second layer. Set `owner_field` for indirect ownership, e.g. `'expense__user'` for anomaly assessments.
+
+Checklist for new endpoints (budgets, analytics, anomalies):
+
+1. Use `OwnerScopedMixin` (or filter on `request.user` explicitly for aggregate endpoints).
+2. Never accept `user` from the request body.
+3. Validate any related id the client sends (e.g. category) against records the user can see.
+4. Add cross-user tests. `config/tests.py` automatically fails if a new route is reachable without a token, unless it is added to `PUBLIC_ROUTES`.
+
 ## Important design constraints
 
 - The backend is the authority for authorization; hiding UI elements is not security.
