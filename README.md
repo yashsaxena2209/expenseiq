@@ -2,7 +2,7 @@
 
 ExpenseIQ is a personal expense-tracking application with a financial analytics layer and an ML-powered transaction anomaly detection feature.
 
-> **MVP target:** a working end-to-end application in seven days. The first version is an educational portfolio project, not a banking or fraud-prevention product.
+> **MVP target:** a working end-to-end application in four days. The first version is an educational portfolio project, not a banking or fraud-prevention product.
 
 ## MVP goals
 
@@ -26,7 +26,7 @@ ExpenseIQ is a personal expense-tracking application with a financial analytics 
 ## Technology stack
 
 | Layer | Technology |
-|---|---|
+|---|---|---|
 | Frontend | React, Vite, Tailwind CSS |
 | Backend API | Python, Django, Django REST Framework |
 | Database | PostgreSQL |
@@ -92,7 +92,7 @@ Install these before development:
 
 ## Local setup
 
-The frontend setup below is verified. Backend, database, and environment setup commands will be added as those parts are implemented.
+The frontend, backend and PostgreSQL setup below is verified. Commands are shown for Windows PowerShell; macOS/Linux equivalents are noted where they differ.
 
 ### 1. Clone the repository
 
@@ -103,15 +103,48 @@ cd expenseiq
 
 ### 2. Configure environment variables
 
-Copy `.env.example` to the appropriate local environment file(s), then fill in local development values. Never commit real `.env` files.
+Copy `.env.example` to `.env` in the repository root, then fill in local development values:
+
+```powershell
+Copy-Item .env.example .env   # macOS/Linux: cp .env.example .env
+```
+
+The Django backend reads this root `.env` file automatically (via `python-dotenv`). Variables already set in your shell take precedence over the file. `DJANGO_SECRET_KEY`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` are required; `DB_HOST` and `DB_PORT` default to `localhost` and `5432`. Never commit real `.env` files.
+
+Generate a local secret key once the backend dependencies are installed (step 4):
+
+```powershell
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
 
 ### 3. Start PostgreSQL
 
-Create a local database and database user for ExpenseIQ. Keep credentials in environment variables.
+Install PostgreSQL and make sure the server is running. Then open `psql` as the `postgres` superuser and create the ExpenseIQ user and database, using the same values as `DB_USER`, `DB_PASSWORD` and `DB_NAME` in your `.env`:
+
+```sql
+CREATE USER expenseiq_user WITH PASSWORD 'replace-me' CREATEDB;
+CREATE DATABASE expenseiq OWNER expenseiq_user;
+```
+
+`CREATEDB` lets Django create and drop its temporary test database when you run `python manage.py test`.
 
 ### 4. Start the backend
 
-Create and activate a Python virtual environment, install `backend/requirements.txt`, run Django migrations, and start the development server.
+From the repository root, create a virtual environment, install the pinned dependencies, apply migrations and start the development server:
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1      # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python manage.py check
+python manage.py migrate
+python manage.py runserver
+```
+
+Open <http://127.0.0.1:8000/api/health/>; it should return `{"status": "ok"}`. Stop the server with `Ctrl+C`.
+
+If a required variable is missing, Django stops with a message such as `DB_NAME environment variable is required.` If PostgreSQL is not running or the credentials are wrong, `migrate` fails with a connection error from `psycopg`.
 
 ### 5. Start the frontend
 
@@ -154,19 +187,16 @@ Planned workflow:
 
 An anomaly score is a signal for review, not proof of fraud. The model's usefulness depends on representative data, sensible features and evaluation.
 
-## Seven-day delivery plan
+## Four-day delivery plan
 
 See [`TASKS.md`](TASKS.md) for the task-by-task checklist.
 
-| Day | Milestone |
-|---|---|
-| 1 | Requirements, repository, frontend/backend/database setup |
-| 2 | Database schema, authentication and expense APIs |
-| 3 | Frontend screens and API integration |
-| 4 | Analytics, budgets and dashboard |
-| 5 | Dataset preparation, EDA and anomaly model |
-| 6 | ML API integration and end-to-end testing |
-| 7 | UI polish, security checks, deployment and documentation |
+| Day | Date | Milestone |
+|---|---|---|
+| 1 | Tue 15 Dec 2026 | Requirements, repository, frontend/backend/database setup, database schema, authentication and expense APIs |
+| 2 | Wed 16 Dec 2026 | Frontend screens and API integration |
+| 3 | Thu 17 Dec 2026 | Analytics, budgets, dashboard, dataset preparation, EDA and anomaly model |
+| 4 | Fri 18 Dec 2026 | ML API integration, end-to-end testing, UI polish, security checks, deployment and documentation |
 
 ## Definition of done
 
