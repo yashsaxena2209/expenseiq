@@ -41,8 +41,8 @@ The developer reviews the diff, runs the application/tests, and commits only wor
 
 ## Day 2 (Wed 16 Dec 2026) — Frontend
 
-- [ ] T14. Build the application shell and navigation.
-- [ ] T15. Build login and registration screens.
+- [x] T14. Build the application shell and navigation.
+- [x] T15. Build login and registration screens.
 - [ ] T16. Build expense list and add/edit expense forms.
 - [ ] T17. Connect frontend services to backend APIs.
 - [ ] T18. Test the complete login-to-expense workflow.

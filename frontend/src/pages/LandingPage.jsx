@@ -1,6 +1,10 @@
+import { Link } from 'react-router';
+
 import BrandMark from '../components/BrandMark.jsx';
+import { useAuth } from '../hooks/useAuth.jsx';
 
 export default function LandingPage() {
+  const { status } = useAuth();
   return (
     <main className="relative isolate flex min-h-dvh items-center justify-center overflow-hidden bg-slate-950 px-6 py-16 text-slate-100">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
@@ -23,22 +27,33 @@ export default function LandingPage() {
           ExpenseIQ
         </h1>
         <p className="mx-auto mt-5 max-w-lg text-base leading-7 text-slate-400 sm:text-lg">
-          A clearer picture of your spending, coming soon.
+          A clearer picture of your spending: track expenses in rupees, see where your money goes and spot unusual transactions.
         </p>
 
-        <div className="mx-auto mt-10 max-w-md rounded-2xl border border-white/10 bg-white/5 p-5 text-left shadow-2xl shadow-emerald-950/40 backdrop-blur-sm">
-          <div className="flex items-start gap-3">
-            <span className="relative mt-1.5 flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-white">Currently under development</p>
-              <p className="mt-1 text-sm leading-6 text-slate-400">
-                We are building the first version of ExpenseIQ. Please check back soon.
-              </p>
-            </div>
-          </div>
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          {status === 'authenticated' ? (
+            <Link
+              to="/dashboard"
+              className="w-full rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 sm:w-auto"
+            >
+              Go to your dashboard
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/register"
+                className="w-full rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 sm:w-auto"
+              >
+                Create an account
+              </Link>
+              <Link
+                to="/login"
+                className="w-full rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-slate-100 hover:bg-white/10 sm:w-auto"
+              >
+                Sign in
+              </Link>
+            </>
+          )}
         </div>
       </section>
     </main>
