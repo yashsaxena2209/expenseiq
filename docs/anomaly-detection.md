@@ -196,6 +196,43 @@ The rate rises over time because anomalies are injected only after each user's f
 ### Decisions for preprocessing (T27)
 
 1. **Keep the features as computed.** No extra scaling: Isolation Forest splits on thresholds, so linear scaling doesn't change it. The log transforms are already built into the features.
-2. **Clip extreme values** to fixed, documented bounds, so that a single absurd entry (a ₹10 crore typo) can't stretch a feature's range and squeeze every other split. The bounds come from the training split only.
+2. **Clip extreme values** to fixed, documented bounds, so that a single absurd entry (a ₹10 crore typo) can't stretch a feature's range and squeeze every other split. (T27 changed this: the bounds are fixed domain limits, not learned from training data.)
 3. **Fail loudly on bad input.** Missing or non-finite values must raise an error, not be silently imputed. EDA found none, so any that appear at inference time point to a bug.
 4. **Split by time.** Fit on Train, choose the threshold and any feature changes on Valid, and report on Test once.
+
+## T27 — Preprocessing pipeline
+
+The code is in `ml/preprocessing/`:
+
+| Step | Where | What |
+|---|---|---|
+| Features | `features.py` | expense plus the user's earlier expenses → 9 numbers (T24). Standard library only, and shared with the backend |
+| Dataset | `dataset.py` | loads the CSV, builds and caches the feature table (rebuilt when the CSV's hash changes), time-based split |
+| Pipeline | `pipeline.py` | scikit-learn `Pipeline`: `ColumnTransformer` (select features by name, check values, clip) → `IsolationForest` |
+
+**What the preprocessing step does**
+1. **Selects the 9 feature columns by name.** A missing column raises an error. Extra columns, such as labels, are dropped, so labels can't leak into the model even if they're passed in by mistake.
+2. **Validates values.** NaN or infinite values raise an error. Nothing is imputed: a missing feature at scoring time means a bug.
+3. **Clips to fixed bounds.** The bounds are generous domain limits that ordinary data sits far inside:
+
+| Feature | Bounds |
+|---|---|
+| `log_amount` | 0 to ln(10¹⁰), i.e. ₹1 to the database's maximum |
+| `amount_z_user`, `amount_z_category`, `log_ratio_category_max` | −10 to 10 |
+| `category_share`, `payment_method_share` | 0 to 1 |
+| `log_days_since_category` | 0 to ln(181) |
+| `same_day_count`, `same_day_duplicates` | 0 to 20 |
+
+**What it doesn't do**
+- **No scaling or encoding.** Isolation Forest splits on per-feature thresholds, so scaling has no effect. The log transforms and per-user normalisation are already in the features.
+- **No custom classes.** The fitted pipeline uses only scikit-learn and NumPy objects, so a saved model loads without this repo's code on the Python path. A test checks this by recording every class the unpickler loads.
+
+**Tests** (`ml/tests/test_pipeline.py`) check:
+- the time split is disjoint, in date order, and contains scorable rows only;
+- values are clipped to the documented bounds;
+- columns are selected by name, regardless of order or extra columns;
+- a missing column, NaN or infinity fails loudly;
+- training is reproducible with a fixed seed;
+- the saved pipeline needs only library code to load.
+
+To run them: `.venv/Scripts/python -m unittest discover -s tests -t .` from `ml/`. Without pandas or scikit-learn the pipeline tests are skipped and the standard-library tests still run.
