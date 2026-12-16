@@ -74,9 +74,26 @@ export function AuthProvider({ children }) {
     setState({ status: 'anonymous', user: null, error: '' });
   }, []);
 
+  // Account changes that return the updated user keep the session and refresh the shown details.
+  const setUser = useCallback((user) => setState({ status: 'authenticated', user, error: '' }), []);
+
+  const account = useMemo(
+    () => ({
+      updateProfile: async (details) => setUser(await authService.updateProfile(details)),
+      changeEmail: async (details) => setUser(await authService.changeEmail(details)),
+      changePassword: (details) => authService.changePassword(details),
+      // Both end every session; clearing the tokens moves this tab to 'anonymous' (see subscribe above).
+      signOutEverywhere: () => authService.signOutEverywhere(),
+      deleteAccount: (details) => authService.deleteAccount(details),
+      // Called after leaving protected pages, so the route guard doesn't redirect to /login first.
+      endSession: () => authService.forgetSession(),
+    }),
+    [setUser],
+  );
+
   const value = useMemo(
-    () => ({ ...state, login, register, logout, retry }),
-    [state, login, register, logout, retry],
+    () => ({ ...state, login, register, logout, retry, ...account }),
+    [state, login, register, logout, retry, account],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

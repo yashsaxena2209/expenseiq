@@ -60,3 +60,54 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
         data = super().validate(attrs)
         data['user'] = UserSerializer(self.user).data
         return data
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    """Edit the display name. Email and password have their own password-checked endpoints."""
+
+    class Meta:
+        model = User
+        fields = ('first_name', 'last_name')
+        extra_kwargs = {'first_name': {'required': False}, 'last_name': {'required': False}}
+
+
+class CurrentPasswordMixin:
+    """Adds a ``current_password`` check against the signed-in user."""
+
+    def validate_current_password(self, value):
+        if not self.context['request'].user.check_password(value):
+            raise serializers.ValidationError('Your current password is incorrect.')
+        return value
+
+
+class ChangePasswordSerializer(CurrentPasswordMixin, serializers.Serializer):
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        user = self.context['request'].user
+        if attrs['new_password'] == attrs['current_password']:
+            raise serializers.ValidationError({'new_password': ['Choose a password you are not already using.']})
+        try:
+            validate_password(attrs['new_password'], user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'new_password': list(exc.messages)})
+        return attrs
+
+
+class ChangeEmailSerializer(CurrentPasswordMixin, serializers.Serializer):
+    new_email = serializers.EmailField()
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_new_email(self, value):
+        email = UserManager.normalize_email(value)
+        user = self.context['request'].user
+        if email == user.email:
+            raise serializers.ValidationError('That is already your email address.')
+        if User.objects.filter(email=email).exclude(pk=user.pk).exists():
+            raise serializers.ValidationError('An account with this email already exists.')
+        return email
+
+
+class DeleteAccountSerializer(CurrentPasswordMixin, serializers.Serializer):
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)

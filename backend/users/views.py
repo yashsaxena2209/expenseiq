@@ -1,12 +1,22 @@
+from django.db import transaction
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .serializers import EmailTokenObtainPairSerializer, RegisterSerializer, UserSerializer
+from .serializers import (
+    ChangeEmailSerializer,
+    ChangePasswordSerializer,
+    DeleteAccountSerializer,
+    EmailTokenObtainPairSerializer,
+    ProfileSerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -68,8 +78,93 @@ class LogoutView(APIView):
         return Response(status=status.HTTP_205_RESET_CONTENT)
 
 
-class MeView(generics.RetrieveAPIView):
-    serializer_class = UserSerializer
+class MeView(generics.RetrieveUpdateAPIView):
+    """GET the signed-in user; PATCH their first/last name."""
+
+    http_method_names = ['get', 'patch', 'head', 'options']
+
+    def get_serializer_class(self):
+        return ProfileSerializer if self.request.method == 'PATCH' else UserSerializer
 
     def get_object(self):
         return self.request.user
+
+    def update(self, request, *args, **kwargs):
+        serializer = ProfileSerializer(self.get_object(), data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response(UserSerializer(user).data)
+
+
+def revoke_all_refresh_tokens(user):
+    """Blacklist every unexpired refresh token of ``user``: signs out all browsers and devices.
+
+    Access tokens are stateless, so one already issued keeps working until it expires
+    (ACCESS_TOKEN_LIFETIME, 15 minutes).
+    """
+    outstanding = OutstandingToken.objects.filter(user=user, blacklistedtoken__isnull=True)
+    BlacklistedToken.objects.bulk_create([BlacklistedToken(token=token) for token in outstanding])
+
+
+class AccountActionView(APIView):
+    """Base for password-checked account changes; rate limited separately from sign-in."""
+
+    serializer_class = None
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'account'
+
+    def validated(self, request):
+        serializer = self.serializer_class(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data
+
+
+class ChangePasswordView(AccountActionView):
+    """Change password, sign out every other session, and return fresh tokens for this one."""
+
+    serializer_class = ChangePasswordSerializer
+
+    def post(self, request):
+        data = self.validated(request)
+        user = request.user
+        with transaction.atomic():
+            user.set_password(data['new_password'])
+            user.save(update_fields=['password'])
+            revoke_all_refresh_tokens(user)
+            refresh = RefreshToken.for_user(user)
+        return Response({'access': str(refresh.access_token), 'refresh': str(refresh)})
+
+
+class ChangeEmailView(AccountActionView):
+    serializer_class = ChangeEmailSerializer
+
+    def post(self, request):
+        data = self.validated(request)
+        user = request.user
+        user.email = data['new_email']
+        user.save(update_fields=['email'])
+        return Response(UserSerializer(user).data)
+
+
+class SignOutEverywhereView(APIView):
+    """Revoke all of the user's refresh tokens, including this browser's."""
+
+    def post(self, request):
+        revoke_all_refresh_tokens(request.user)
+        return Response(status=status.HTTP_205_RESET_CONTENT)
+
+
+class DeleteAccountView(AccountActionView):
+    """Permanently delete the account and everything it owns (expenses, budgets, custom categories)."""
+
+    serializer_class = DeleteAccountSerializer
+
+    def post(self, request):
+        self.validated(request)
+        user = request.user
+        with transaction.atomic():
+            revoke_all_refresh_tokens(user)
+            # Expenses go first: they PROTECT their category, and custom categories go with the user.
+            user.expenses.all().delete()
+            user.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -75,10 +75,17 @@ JWT bearer tokens via `djangorestframework-simplejwt`. Send `Authorization: Bear
 | `POST /api/auth/refresh/` | none | `refresh` | `200` `{access, refresh}` (new refresh; the old one is revoked) |
 | `POST /api/auth/logout/` | access token | `refresh` | `205`; that refresh token is revoked |
 | `GET /api/auth/me/` | access token | — | `200` `{id, email, first_name, last_name, date_joined}` |
+| `PATCH /api/auth/me/` | access token | `first_name`, `last_name` | `200` user (other fields are ignored) |
+| `POST /api/auth/email/` | access token | `new_email`, `current_password` | `200` user |
+| `POST /api/auth/password/` | access token | `current_password`, `new_password` | `200` `{access, refresh}`; every other refresh token is revoked |
+| `POST /api/auth/sign-out-everywhere/` | access token | — | `205`; every refresh token of the account is revoked |
+| `POST /api/auth/delete-account/` | access token | `current_password` | `204`; the user and all their data are deleted |
 
 - Access tokens last 15 minutes and refresh tokens 1 day. Refresh tokens rotate on each use and are blacklisted after rotation or logout.
 - Register, login and refresh are rate-limited per client IP (`AUTH_THROTTLE_RATE`, default `10/minute`); over the limit returns `429`.
 - Passwords are checked with Django's validators (minimum length, common passwords, all-numeric, similarity to email/name).
+- Email, password and delete-account need the current password and have their own rate limit (`ACCOUNT_THROTTLE_RATE`, default `10/minute`). A wrong current password is a `400` field error, not `401`, so the client doesn't treat it as an expired session.
+- Revoking refresh tokens (password change, sign out everywhere) can't recall access tokens already issued; those stop working within 15 minutes. Deleting the account invalidates them at once, because the user no longer exists.
 - Wrong password and unknown email return the same `401` error. Register does reveal whether an email is already registered, which is accepted for the MVP.
 
 ## Expenses and categories (implemented in T10–T11)

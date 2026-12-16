@@ -184,3 +184,183 @@ class TokenLifecycleAPITests(AuthAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         still_valid = self.client.post(reverse('auth:refresh'), {'refresh': ravi_refresh}, format='json')
         self.assertEqual(still_valid.status_code, status.HTTP_200_OK)
+
+
+# --- Profile and account settings --------------------------------------------
+
+from datetime import date
+from decimal import Decimal
+
+from expenses.models import Category, Expense
+from analytics.models import Budget
+
+NEW_PASSWORD = 'Monsoon-Budget-Plan-7'
+
+
+class AccountAPITestCase(AuthAPITestCase):
+    def setUp(self):
+        super().setUp()
+        tokens = self.register().data
+        self.access, self.refresh = tokens['access'], tokens['refresh']
+        self.user = User.objects.get(email='asha@example.com')
+        self.auth(self.access)
+
+    def auth(self, access):
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+
+    def refresh_with(self, token):
+        return self.client.post(reverse('auth:refresh'), {'refresh': token}, format='json')
+
+    def second_session(self):
+        """Sign in again, as from another browser; returns that session's refresh token."""
+        self.client.credentials()
+        refresh = self.login().data['refresh']
+        self.auth(self.access)
+        return refresh
+
+
+class ProfileAPITests(AccountAPITestCase):
+    def test_update_name(self):
+        response = self.client.patch(reverse('auth:me'), {'first_name': '  Asha ', 'last_name': 'Rao'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['first_name'], 'Asha')
+        self.assertEqual(response.data['last_name'], 'Rao')
+        self.assertEqual(response.data['email'], 'asha@example.com')
+
+    def test_email_and_other_fields_cannot_be_changed_here(self):
+        self.client.patch(reverse('auth:me'), {'email': 'evil@example.com', 'is_staff': True, 'last_name': 'Rao'},
+                          format='json')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'asha@example.com')
+        self.assertFalse(self.user.is_staff)
+        self.assertEqual(self.user.last_name, 'Rao')
+
+    def test_name_too_long_rejected(self):
+        response = self.client.patch(reverse('auth:me'), {'first_name': 'x' * 151}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('first_name', response.data)
+
+    def test_put_not_allowed_and_auth_required(self):
+        self.assertEqual(self.client.put(reverse('auth:me'), {}, format='json').status_code,
+                         status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.client.credentials()
+        self.assertEqual(self.client.patch(reverse('auth:me'), {'first_name': 'X'}, format='json').status_code,
+                         status.HTTP_401_UNAUTHORIZED)
+
+
+class ChangePasswordAPITests(AccountAPITestCase):
+    def change(self, current=STRONG_PASSWORD, new=NEW_PASSWORD):
+        return self.client.post(reverse('auth:change-password'),
+                                {'current_password': current, 'new_password': new}, format='json')
+
+    def test_change_password_signs_out_other_sessions(self):
+        other = self.second_session()
+        response = self.change()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.login(password=STRONG_PASSWORD).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.login(password=NEW_PASSWORD).status_code, status.HTTP_200_OK)
+        self.assertEqual(self.refresh_with(other).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.refresh_with(self.refresh).status_code, status.HTTP_401_UNAUTHORIZED)
+        # The new tokens returned keep this browser signed in.
+        self.assertEqual(self.refresh_with(response.data['refresh']).status_code, status.HTTP_200_OK)
+        self.auth(response.data['access'])
+        self.assertEqual(self.client.get(reverse('auth:me')).status_code, status.HTTP_200_OK)
+
+    def test_wrong_current_password(self):
+        response = self.change(current='not-my-password')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('current_password', response.data)
+        self.assertEqual(self.login().status_code, status.HTTP_200_OK)
+
+    def test_weak_or_same_new_password_rejected(self):
+        for weak in ('short', '12345678', 'asha@example.com', STRONG_PASSWORD):
+            response = self.change(new=weak)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, weak)
+            self.assertIn('new_password', response.data)
+
+    def test_rotated_refresh_tokens_are_revoked_too(self):
+        rotated = self.refresh_with(self.refresh).data['refresh']
+        self.change()
+        self.assertEqual(self.refresh_with(rotated).status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class ChangeEmailAPITests(AccountAPITestCase):
+    def change(self, email, password=STRONG_PASSWORD):
+        return self.client.post(reverse('auth:change-email'),
+                                {'new_email': email, 'current_password': password}, format='json')
+
+    def test_change_email_then_sign_in_with_it(self):
+        response = self.change('  Asha.Rao@Example.com ')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['email'], 'asha.rao@example.com')
+        self.assertEqual(self.login().status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.login(email='asha.rao@example.com').status_code, status.HTTP_200_OK)
+
+    def test_requires_correct_password(self):
+        response = self.change('new@example.com', password='wrong')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('current_password', response.data)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'asha@example.com')
+
+    def test_taken_same_or_invalid_email(self):
+        User.objects.create_user(email='ravi@example.com', password='x')
+        for email in ('RAVI@example.com', 'ASHA@example.com', 'not-an-email'):
+            response = self.change(email)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, email)
+            self.assertIn('new_email', response.data)
+
+
+class SignOutEverywhereAPITests(AccountAPITestCase):
+    def test_revokes_every_refresh_token(self):
+        other = self.second_session()
+        rotated = self.refresh_with(self.refresh).data['refresh']
+        response = self.client.post(reverse('auth:sign-out-everywhere'))
+        self.assertEqual(response.status_code, status.HTTP_205_RESET_CONTENT)
+        for token in (other, rotated):
+            self.assertEqual(self.refresh_with(token).status_code, status.HTTP_401_UNAUTHORIZED)
+        # Signing in again afterwards works normally.
+        self.assertEqual(self.login().status_code, status.HTTP_200_OK)
+
+    def test_only_affects_own_tokens(self):
+        ravi = self.register(email='ravi@example.com').data['refresh']
+        self.client.post(reverse('auth:sign-out-everywhere'))
+        self.assertEqual(self.refresh_with(ravi).status_code, status.HTTP_200_OK)
+
+
+class DeleteAccountAPITests(AccountAPITestCase):
+    def delete_account(self, password=STRONG_PASSWORD):
+        return self.client.post(reverse('auth:delete-account'), {'current_password': password}, format='json')
+
+    def test_deletes_user_and_owned_data_only(self):
+        custom = Category.objects.create(user=self.user, name='Pets')
+        groceries = Category.objects.get(user=None, name='Groceries')
+        Expense.objects.create(user=self.user, category=custom, amount=Decimal('500'), spent_on=date(2026, 12, 1),
+                               description='Vet')
+        Expense.objects.create(user=self.user, category=groceries, amount=Decimal('900'), spent_on=date(2026, 12, 2),
+                               description='Veg')
+        Budget.objects.create(user=self.user, category=custom, month=date(2026, 12, 1), amount=Decimal('1000'))
+        ravi = User.objects.create_user(email='ravi@example.com', password='x')
+        Expense.objects.create(user=ravi, category=groceries, amount=Decimal('50'), spent_on=date(2026, 12, 2),
+                               description='Milk')
+
+        response = self.delete_account()
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(User.objects.filter(email='asha@example.com').exists())
+        self.assertFalse(Expense.objects.exclude(user=ravi).exists())
+        self.assertFalse(Category.objects.filter(name='Pets').exists())
+        self.assertFalse(Budget.objects.exists())
+        self.assertTrue(Category.objects.filter(user=None, name='Groceries').exists())
+        self.assertEqual(Expense.objects.filter(user=ravi).count(), 1)
+        self.assertEqual(self.refresh_with(self.refresh).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.client.get(reverse('auth:me')).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_wrong_password_keeps_account(self):
+        response = self.delete_account(password='wrong')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_account_actions_are_rate_limited(self):
+        with mock.patch.dict(ScopedRateThrottle.THROTTLE_RATES, {'account': '2/minute'}):
+            codes = [self.delete_account(password='wrong').status_code for _ in range(3)]
+        self.assertEqual(codes, [400, 400, 429])

@@ -81,7 +81,15 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const thisMonth = currentMonthISO();
-  const month = isMonth(params.get('month')) ? params.get('month') : thisMonth;
+  const requested = params.get('month');
+  // Future months have no spending yet, so the dashboard stops at the current month.
+  const isFuture = isMonth(requested) && requested > thisMonth; // YYYY-MM strings sort in date order
+  const month = isMonth(requested) && !isFuture ? requested : thisMonth;
+
+  // A future month typed into the URL falls back to this month.
+  useEffect(() => {
+    if (isFuture) setParams({}, { replace: true });
+  }, [isFuture, setParams]);
 
   const [summary, setSummary] = useState(null);
   const [breakdown, setBreakdown] = useState(null);
@@ -114,7 +122,8 @@ export default function DashboardPage() {
     // react-router hands an updater can still be the previous month.
     const live = new URLSearchParams(window.location.search).get('month');
     const from = isMonth(live) ? live : thisMonth;
-    const target = typeof next === 'function' ? next(from) : next;
+    const wanted = typeof next === 'function' ? next(from) : next;
+    const target = wanted > thisMonth ? thisMonth : wanted;
     setParams(target === thisMonth ? {} : { month: target });
   }
 
@@ -144,7 +153,13 @@ export default function DashboardPage() {
         <p className="min-w-40 text-center font-semibold text-white" aria-live="polite">
           {formatMonth(month)}
         </p>
-        <Button variant="secondary" onClick={() => selectMonth((from) => shiftMonth(from, 1))} aria-label="Next month">
+        <Button
+          variant="secondary"
+          onClick={() => selectMonth((from) => shiftMonth(from, 1))}
+          disabled={month >= thisMonth}
+          aria-label="Next month"
+          title={month >= thisMonth ? 'You are on the latest month' : undefined}
+        >
           →
         </Button>
         {month !== thisMonth && (

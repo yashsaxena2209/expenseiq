@@ -87,6 +87,8 @@ REST_FRAMEWORK = {
     # Rate limit for register, login and token refresh (slows password guessing).
     'DEFAULT_THROTTLE_RATES': {
         'auth': os.getenv('AUTH_THROTTLE_RATE', '10/minute'),
+        # Password-checked account changes (email, password, delete).
+        'account': os.getenv('ACCOUNT_THROTTLE_RATE', '10/minute'),
     },
 }
 

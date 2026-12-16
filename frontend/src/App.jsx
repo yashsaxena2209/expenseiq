@@ -11,7 +11,9 @@ import ExpensesPage from './pages/ExpensesPage.jsx';
 import LandingPage from './pages/LandingPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 
 export default function App() {
   return (
@@ -32,6 +34,8 @@ export default function App() {
               <Route path="/expenses/new" element={<ExpenseFormPage />} />
               <Route path="/expenses/:id/edit" element={<ExpenseFormPage />} />
               <Route path="/budgets" element={<BudgetsPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/settings" element={<SettingsPage />} />
               <Route
                 path="/flagged"
                 element={

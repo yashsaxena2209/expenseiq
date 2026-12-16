@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth.jsx';
 import BrandMark from './BrandMark.jsx';
 import Button from './Button.jsx';
+import ProfileMenu, { Avatar, PROFILE_LINKS, displayNameOf } from './ProfileMenu.jsx';
 
 export const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -34,7 +35,6 @@ export default function AppLayout() {
     navigate('/login', { replace: true });
   }
 
-  const displayName = user?.first_name || user?.email;
 
   return (
     <div className="min-h-dvh bg-slate-950 text-slate-100">
@@ -60,13 +60,8 @@ export default function AppLayout() {
             ))}
           </nav>
 
-          <div className="ml-auto hidden items-center gap-3 md:flex">
-            <span className="max-w-48 truncate text-sm text-slate-400" title={user?.email}>
-              {displayName}
-            </span>
-            <Button variant="secondary" onClick={handleSignOut} loading={signingOut} loadingText="Signing out…">
-              Sign out
-            </Button>
+          <div className="ml-auto hidden md:block">
+            <ProfileMenu user={user} onSignOut={handleSignOut} signingOut={signingOut} />
           </div>
 
           <button
@@ -92,9 +87,22 @@ export default function AppLayout() {
                 </NavLink>
               ))}
             </nav>
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
-              <span className="truncate text-sm text-slate-400">{user?.email}</span>
-              <Button variant="secondary" onClick={handleSignOut} loading={signingOut} loadingText="Signing out…">
+            <div className="mt-3 border-t border-white/10 pt-3">
+              <div className="flex items-center gap-3 px-3 py-2">
+                <Avatar user={user} />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-white">{displayNameOf(user)}</p>
+                  <p className="truncate text-xs text-slate-400">{user?.email}</p>
+                </div>
+              </div>
+              <nav aria-label="Account" className="mt-1 flex flex-col gap-1">
+                {PROFILE_LINKS.map((link) => (
+                  <NavLink key={link.to} to={link.to} className={navClass}>
+                    {link.label}
+                  </NavLink>
+                ))}
+              </nav>
+              <Button variant="secondary" className="mt-3 w-full" onClick={handleSignOut} loading={signingOut} loadingText="Signing out…">
                 Sign out
               </Button>
             </div>

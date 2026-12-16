@@ -15,12 +15,21 @@ const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 const FILTER_CONTROL =
   'mt-1.5 block w-full rounded-xl border border-white/10 bg-slate-900/80 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/30';
 
-function readFilters(params) {
-  const month = params.get('month') ?? '';
+const ALL_MONTHS = 'all';
+
+/**
+ * `month` defaults to the current month (no `month` param). `?month=all` shows every month;
+ * a future or malformed month falls back to the current one. '' means all months.
+ */
+function readFilters(params, thisMonth) {
+  const rawMonth = params.get('month');
   const category = params.get('category') ?? '';
   const page = Number.parseInt(params.get('page') ?? '1', 10);
+  let month = thisMonth;
+  if (rawMonth === ALL_MONTHS) month = '';
+  else if (MONTH_PATTERN.test(rawMonth ?? '') && rawMonth <= thisMonth) month = rawMonth;
   return {
-    month: MONTH_PATTERN.test(month) ? month : '',
+    month,
     category: /^\d+$/.test(category) ? category : '',
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
@@ -30,7 +39,8 @@ export default function ExpensesPage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { month, category, page } = readFilters(params);
+  const thisMonth = currentMonthISO();
+  const { month, category, page } = readFilters(params, thisMonth);
 
   const [categories, setCategories] = useState([]);
   const [data, setData] = useState(null);
@@ -87,14 +97,18 @@ export default function ExpensesPage() {
     (changes) => {
       const next = new URLSearchParams(params);
       for (const [key, value] of Object.entries(changes)) {
-        if (value) next.set(key, value);
+        if (key === 'month') {
+          // The current month is the default, so it needs no param; '' (all months) does.
+          if (value === thisMonth) next.delete('month');
+          else next.set('month', value || ALL_MONTHS);
+        } else if (value) next.set(key, value);
         else next.delete(key);
       }
       if (!('page' in changes)) next.delete('page'); // a new filter starts at page 1
       setParams(next);
       setConfirmingId(null);
     },
-    [params, setParams],
+    [params, setParams, thisMonth],
   );
 
   async function handleDelete(expense) {
@@ -116,7 +130,7 @@ export default function ExpensesPage() {
   const returnTo = `/expenses${location.search}`;
   const results = data?.results ?? [];
   const totalPages = data ? Math.max(1, Math.ceil(data.count / PAGE_SIZE)) : 1;
-  const hasFilters = Boolean(month || category);
+  const hasFilters = Boolean(month !== thisMonth || category);
   const categoryName = categories.find((item) => String(item.id) === category)?.name;
 
   const addButton = (
@@ -141,7 +155,7 @@ export default function ExpensesPage() {
           <input
             type="month"
             name="month"
-            max={currentMonthISO()}
+            max={thisMonth}
             value={month}
             onChange={(event) => setFilter({ month: event.target.value })}
             className={FILTER_CONTROL}
@@ -164,13 +178,18 @@ export default function ExpensesPage() {
           </select>
         </label>
         <div className="flex gap-2 sm:ml-auto">
-          {!month && (
-            <Button variant="secondary" onClick={() => setFilter({ month: currentMonthISO() })}>
+          {month !== thisMonth && (
+            <Button variant="secondary" onClick={() => setFilter({ month: thisMonth })}>
               This month
             </Button>
           )}
+          {month && (
+            <Button variant="secondary" onClick={() => setFilter({ month: '' })}>
+              All months
+            </Button>
+          )}
           {hasFilters && (
-            <Button variant="ghost" onClick={() => setFilter({ month: '', category: '' })}>
+            <Button variant="ghost" onClick={() => setFilter({ month: thisMonth, category: '' })}>
               Clear filters
             </Button>
           )}
@@ -184,7 +203,17 @@ export default function ExpensesPage() {
           <Spinner className="h-7 w-7" label="Loading expenses" />
         </div>
       ) : results.length === 0 && !error ? (
-        hasFilters ? (
+        !hasFilters ? (
+          <EmptyState title={`Nothing spent in ${formatMonth(month)} yet`}>
+            Add an expense, or look at earlier months.
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {addButton}
+              <Button variant="secondary" onClick={() => setFilter({ month: '' })}>
+                All months
+              </Button>
+            </div>
+          </EmptyState>
+        ) : month || category ? (
           <EmptyState title="No matching expenses">
             Nothing found{month ? ` in ${formatMonth(month)}` : ''}
             {categoryName ? ` for ${categoryName}` : ''}. Try another filter.
