@@ -59,7 +59,9 @@ expenseiq/
 │   ├── data/                 # Local datasets; do not commit private data
 │   ├── notebooks/            # EDA and experiments
 │   ├── models/               # Saved model artifacts; review before committing
-│   ├── preprocessing/
+│   ├── preprocessing/        # Prediction-time features (features.py)
+│   ├── synthetic/            # Reproducible synthetic dataset generator
+│   ├── tests/
 │   └── anomaly_detection.py
 ├── docs/
 │   └── architecture.md

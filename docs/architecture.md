@@ -51,6 +51,8 @@ All user-owned records must have an explicit ownership relationship.
 - Persisting preprocessing and model artifacts
 - Producing an anomaly score/flag for backend consumption
 
+Problem definition, prediction-time features and the synthetic dataset (T24/T25) are in [anomaly-detection.md](anomaly-detection.md). Feature code is `ml/preprocessing/features.py` (standard library only), shared by training and, later, backend inference.
+
 ## Initial API areas
 
 Exact paths and request/response schemas will be agreed during backend implementation.

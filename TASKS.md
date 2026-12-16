@@ -61,8 +61,8 @@ The developer reviews the diff, runs the application/tests, and commits only wor
 
 ### Machine learning
 
-- [ ] T24. Define the anomaly-detection problem and prediction-time features.
-- [ ] T25. Prepare a representative dataset (synthetic data may be used for the first experiment).
+- [x] T24. Define the anomaly-detection problem and prediction-time features.
+- [x] T25. Prepare a representative dataset (synthetic data may be used for the first experiment).
 - [ ] T26. Perform exploratory data analysis and document findings.
 - [ ] T27. Build preprocessing and feature transformation pipeline.
 - [ ] T28. Train an Isolation Forest baseline.
