@@ -236,3 +236,43 @@ The code is in `ml/preprocessing/`:
 - the saved pipeline needs only library code to load.
 
 To run them: `.venv/Scripts/python -m unittest discover -s tests -t .` from `ml/`. Without pandas or scikit-learn the pipeline tests are skipped and the standard-library tests still run.
+
+## T28 — Isolation Forest baseline
+
+To reproduce, run `.venv/Scripts/python train.py` from `ml/`. Fitting takes about 6 s, and the report is written to `ml/data/train_report.json`.
+
+| Setting | Value | Why |
+|---|---|---|
+| Model | `IsolationForest(n_estimators=300, max_samples=256, random_state=42)` | standard sub-sample size; 300 trees make scores stable |
+| Training data | the Train split, 60,113 scorable expenses | labels are never used to fit |
+| Threshold | anomaly score ≥ **0.5882** | the score of the most unusual **2%** of training expenses: about 1 in 50 flagged, a review load a user can handle. It is chosen **without labels**, as it would have to be on real data |
+| Score | `−score_samples`; higher means more unusual, roughly 0.35–0.80 | |
+
+### Validation results (Aug – Sep 2026)
+
+These numbers are only possible because the labels are synthetic.
+
+| Metric | Value |
+|---|---|
+| Expenses flagged | 316 of 16,288 (1.94%) |
+| Precision (flags that are injected anomalies) | 0.42 |
+| Recall (injected anomalies flagged) | 0.37 |
+| ROC-AUC | 0.95 |
+| Average precision | 0.35, against a 2.2% base rate (16× better than random) |
+| Legitimate large purchases flagged | 48 of 59 |
+
+| Injected type | Recall |
+|---|---|
+| `rare_category_large` | 0.80 |
+| `decimal_slip` | 0.46 |
+| `duplicate_burst` | 0.35 |
+| `amount_spike` | 0.26 |
+| `odd_payment_large` | 0.03 |
+
+**Reading it**
+- **The ranking is good** (ROC-AUC 0.95). The 2% cut-off is the bottleneck: there are more injected anomalies (2.2%) than flags, and the genuine large purchases use up 48 of the 316 flags.
+- **Large payments made an unusual way are almost never caught.** They are only 4–8× the category median, and the payment method is one feature out of nine.
+- **Duplicate bursts are caught only a third of the time.** As T26 predicted, only one feature sees them.
+- **Train and validation numbers are close** (precision 0.41 against 0.42), so there is no sign of overfitting to the training months.
+
+T29 tries feature changes on the validation split, then evaluates once on Test.

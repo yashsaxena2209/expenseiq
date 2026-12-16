@@ -65,7 +65,7 @@ The developer reviews the diff, runs the application/tests, and commits only wor
 - [x] T25. Prepare a representative dataset (synthetic data may be used for the first experiment).
 - [x] T26. Perform exploratory data analysis and document findings.
 - [x] T27. Build preprocessing and feature transformation pipeline.
-- [ ] T28. Train an Isolation Forest baseline.
+- [x] T28. Train an Isolation Forest baseline.
 - [ ] T29. Evaluate results, inspect false positives and document limitations.
 - [ ] T30. Save the model and preprocessing pipeline.
 

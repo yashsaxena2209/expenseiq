@@ -105,3 +105,19 @@ class Pipeline(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(HAVE_ML, 'needs ml/requirements.txt')
+class Training(unittest.TestCase):
+    def test_threshold_flags_the_target_share_of_training_rows_without_labels(self):
+        from preprocessing.pipeline import anomaly_scores
+        from train import fit
+
+        train, _, _ = split_by_time(small_table())
+        shuffled_labels = train.assign(is_anomaly=train['is_anomaly'].sample(frac=1, random_state=0).to_numpy())
+        pipeline, threshold = fit(train, flag_rate=0.05, n_estimators=50, n_jobs=1)
+        flagged = (anomaly_scores(pipeline, train[FEATURE_COLUMNS]) >= threshold).mean()
+        self.assertAlmostEqual(flagged, 0.05, delta=0.01)
+        # Labels play no part in fitting: changing them changes nothing.
+        _, same = fit(shuffled_labels, flag_rate=0.05, n_estimators=50, n_jobs=1)
+        self.assertEqual(threshold, same)
