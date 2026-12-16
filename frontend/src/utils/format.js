@@ -33,3 +33,22 @@ export function todayISO() {
 export function currentMonthISO() {
   return todayISO().slice(0, 7);
 }
+
+const inrWhole = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const inrCompact = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+const shortMonth = new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'UTC' });
+
+/** Axis ticks: in full under ₹10,000, compact (₹25K, ₹1.2L) above. */
+export function formatINRTick(value) {
+  return Math.abs(value) < 10000 ? inrWhole.format(value) : inrCompact.format(value);
+}
+
+/** "2026-12" -> "Dec" */
+export function formatShortMonth(isoMonth) {
+  return shortMonth.format(new Date(`${isoMonth}-01T00:00:00Z`));
+}

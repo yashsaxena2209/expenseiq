@@ -56,8 +56,8 @@ The developer reviews the diff, runs the application/tests, and commits only wor
 - [x] T19. Implement monthly spending summary endpoint.
 - [x] T20. Implement category-wise spending endpoint.
 - [x] T21. Implement monthly category budgets.
-- [ ] T22. Build dashboard summary cards and charts.
-- [ ] T23. Test analytics against known sample transactions.
+- [x] T22. Build dashboard summary cards and charts.
+- [x] T23. Test analytics against known sample transactions.
 
 ### Machine learning
 

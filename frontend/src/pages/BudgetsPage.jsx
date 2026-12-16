@@ -201,7 +201,12 @@ export default function BudgetsPage() {
     setNotice('');
     setError('');
     setFormErrors({});
-    setParams(next === thisMonth ? {} : { month: next });
+    // Read the live URL: during a pending navigation, both this render's `month` and the params
+    // react-router hands an updater can still be the previous month.
+    const live = new URLSearchParams(window.location.search).get('month');
+    const from = isMonth(live) ? live : thisMonth;
+    const target = typeof next === 'function' ? next(from) : next;
+    setParams(target === thisMonth ? {} : { month: target });
   }
 
   function changed(message) {
@@ -269,13 +274,13 @@ export default function BudgetsPage() {
       <PageHeader title="Budgets" description="Monthly spending limits per category, in rupees." />
 
       <nav aria-label="Month" className="flex items-center gap-2">
-        <Button variant="secondary" onClick={() => changeMonth(shiftMonth(month, -1))} aria-label="Previous month">
+        <Button variant="secondary" onClick={() => changeMonth((from) => shiftMonth(from, -1))} aria-label="Previous month">
           ←
         </Button>
         <p className="min-w-40 text-center font-semibold text-white" aria-live="polite">
           {formatMonth(month)}
         </p>
-        <Button variant="secondary" onClick={() => changeMonth(shiftMonth(month, 1))} aria-label="Next month">
+        <Button variant="secondary" onClick={() => changeMonth((from) => shiftMonth(from, 1))} aria-label="Next month">
           →
         </Button>
         {month !== thisMonth && (
