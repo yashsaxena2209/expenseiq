@@ -134,3 +134,68 @@ Each anomaly type stands out on the feature designed for it. As expected, the le
 - The anomaly types are the ones we thought of. Real unusual spending will include patterns not simulated here.
 - A user with a fully regular pattern (the same bills every month) is easier than real life, and noisy real data will score worse.
 - Before trusting thresholds, re-check them on real (consented, anonymised) usage once some exists.
+
+## T26 — Exploratory data analysis
+
+To reproduce, run `.venv/Scripts/python eda.py` from `ml/`. It takes about 40 s, of which about 30 s is building the feature table once; that table is cached in `ml/data/features.csv`. The figures are in [figures/eda/](figures/eda/), and the numbers below come from `ml/data/eda_summary.json`.
+
+### Data quality
+
+- **No missing values.** All 97,630 rows have every column filled, and every feature can be computed for every scorable row: zero NaN or infinite values.
+- **Exact duplicates.** There are 830 rows with the same user, day, category, amount and method as another row. 819 of them are the injected `duplicate_burst` copies. The other **11 are genuine**, for example two ₹100 auto rides on the same day. Real data will have more of these, so `same_day_duplicates` will produce some false positives.
+- **Late logging.** 9.9% of expenses were entered 1–3 days after `spent_on`. This is why history is defined by `spent_on` and not `created_at`.
+- **Cold start.** 4,150 rows (4.3%) have fewer than 20 earlier expenses in the window, so they're not scored. That is each user's first few weeks.
+
+### Amounts
+
+![Amount distribution](figures/eda/01-amount-distribution.png)
+
+- Ordinary amounts run from ₹4 to ₹61,500, with a median of ₹366, 90th percentile ₹1,583 and 99th percentile ₹20,800. That spread comes mostly from rent.
+- The raw amounts are heavily right-skewed (skewness 8.6). On a log scale the skewness is 0.57, which is roughly symmetric. **This supports comparing amounts on the log scale.**
+
+### Categories
+
+![Categories](figures/eda/02-categories.png)
+
+- **Very unbalanced.** Transport has 33,037 rows and Education 427, a 77× difference.
+- **Typical amounts differ by more than 100×.** The median Transport expense is ₹146 and the median rent is ₹21,200.
+- An absolute amount threshold would therefore flag every rent payment and miss a ₹3,000 auto ride. **The per-category relative features (`amount_z_category`, `log_ratio_category_max`) carry the main signal; `log_amount` alone does not.**
+
+### Users and time
+
+![Users](figures/eda/04-users.png)
+![Monthly volume](figures/eda/03-monthly-volume.png)
+
+- **Users differ a lot.** Expenses per user range from 169 to 1,053 a year, with a median of 461. Average monthly spend ranges from ₹11k to ₹392k, a 35× range. This is why every feature is relative to the user's own history, and why one global model can work.
+- **Volume is steady**, at 7,500–8,700 expenses a month. The October peak comes from festive shopping. There is no drift that would need reweighting. Seasonality does mean the October–November test period has more Shopping spend than training saw.
+- **Payment methods:** UPI 53%, card 23%, cash 13%, bank transfer 7%, other 4%.
+
+### Splits (time-based, scorable rows only)
+
+| Split | Months | Rows | Injected anomalies | Rate | Legitimate large |
+|---|---|---|---|---|---|
+| Train | Dec 2025 – Jul 2026 | 60,113 | 1,147 | 1.91% | 175 |
+| Valid | Aug – Sep 2026 | 16,288 | 365 | 2.24% | 59 |
+| Test | Oct – Nov 2026 | 17,079 | 436 | 2.55% | 53 |
+
+The rate rises over time because anomalies are injected only after each user's first 60 days. The training data contains anomalies, as real data would. Isolation Forest is unsupervised and doesn't need clean training data, but it does need anomalies to be rare.
+
+### Features
+
+![Feature distributions](figures/eda/05-feature-distributions.png)
+
+- **Each injected type separates on the feature designed for it.** Spikes and ×10 typos show up on `amount_z_category` (median 3.6 and 4.3 against 0.0 for normal rows). Duplicates show up only on `same_day_duplicates`. Odd payments show up on `payment_method_share` (median 0.01 against 0.41). Rare-category spends show up on `category_share = 0` and `log_days_since_category` at its 180-day cap.
+- **Duplicate bursts look completely normal on every amount feature.** Only one of the nine features can find them, and Isolation Forest picks a feature at random for each split, so it may rank them low. T29 checks this.
+- **Legitimate large purchases look like anomalies** on the amount features (median `amount_z_category` 3.5). Some of them will be flagged, and the evaluation should report that honestly, not tune it away.
+
+![Feature correlation](figures/eda/06-feature-correlation.png)
+
+- **Redundant features.** `log_amount` and `amount_z_user` have a Spearman correlation of 0.93, and `amount_z_user` and `amount_z_category` 0.78. Four of the nine features mostly measure "the amount is large", so in a forest that picks features at random they get about four-ninths of the splits. T29 tries dropping some of them.
+- `category_share` and `log_days_since_category` are moderately related (−0.65), as expected: a category you rarely use is one you haven't used recently.
+
+### Decisions for preprocessing (T27)
+
+1. **Keep the features as computed.** No extra scaling: Isolation Forest splits on thresholds, so linear scaling doesn't change it. The log transforms are already built into the features.
+2. **Clip extreme values** to fixed, documented bounds, so that a single absurd entry (a ₹10 crore typo) can't stretch a feature's range and squeeze every other split. The bounds come from the training split only.
+3. **Fail loudly on bad input.** Missing or non-finite values must raise an error, not be silently imputed. EDA found none, so any that appear at inference time point to a bug.
+4. **Split by time.** Fit on Train, choose the threshold and any feature changes on Valid, and report on Test once.
